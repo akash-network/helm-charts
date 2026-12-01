@@ -5140,6 +5140,20 @@ entries:
   console-api:
   - apiVersion: v2
     appVersion: 2.108.0
+    created: "2026-12-01T18:09:33.410516329Z"
+    dependencies:
+    - name: nodejs-app
+      repository: file://../nodejs-app
+      version: 0.4.2
+    description: Akash Console-API Helm Chart
+    digest: 05fb30c889a70ca060918810818542babae3d686c868553c79852f25fea56299
+    name: console-api
+    type: application
+    urls:
+    - https://github.com/akash-network/helm-charts/releases/download/console-api-0.12.1/console-api-0.12.1.tgz
+    version: 0.12.1
+  - apiVersion: v2
+    appVersion: 2.108.0
     created: "2026-11-10T05:34:32.728571032Z"
     dependencies:
     - name: nodejs-app
@@ -10422,4 +10436,4 @@ entries:
     urls:
     - https://github.com/akash-network/helm-charts/releases/download/tx-signer-0.1.1/tx-signer-0.1.1.tgz
     version: 0.1.1
-generated: "2026-11-30T13:54:29.2662492Z"
+generated: "2026-12-01T18:09:33.412578123Z"
