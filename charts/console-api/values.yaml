@@ -71,6 +71,8 @@ pgbouncer:
   # Server connections per database and user, on each replica.
   defaultPoolSize: 20
   maxClientConn: 2000
+  # PgBouncer stops listening as soon as it gets SIGTERM, so keep the pod serving until the Service has dropped it.
+  preStopSleepSeconds: 10
   resources:
     limits:
       cpu: 1

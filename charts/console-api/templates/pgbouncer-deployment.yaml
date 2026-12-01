@@ -44,6 +44,10 @@ spec:
             - name: userlist
               mountPath: /etc/pgbouncer/auth
               readOnly: true
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "{{ .Values.pgbouncer.preStopSleepSeconds }}"]
           resources:
             {{- toYaml .Values.pgbouncer.resources | nindent 12 }}
           readinessProbe:
