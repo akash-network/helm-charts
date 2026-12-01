@@ -5,6 +5,23 @@ chain: sandbox
 otel:
   enabled: true
 
+# Gives the pod a service account of its own and a token Google can verify, so the signer
+# reaches Cloud KMS through workload identity federation instead of a stored key.
+workloadIdentity:
+  enabled: false
+  # The token audience the pool provider accepts:
+  # https://iam.googleapis.com/projects/<number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
+  audience: ""
+  # Defaults to tx-signer-<chain>. Changing it gives the signer a new identity, which is how
+  # a compromised one is replaced: Google trusts a service account by name.
+  serviceAccountName: ""
+
+# The signer keeps the funding freeze and its outflow limits in a database of its own.
+fundingControls:
+  # Applies the signer database migrations before the signer starts.
+  # Needs MIGRATION_DATABASE_URL in the Doppler config.
+  migrate: false
+
 resources:
   limits:
     cpu: 500m
