@@ -10354,6 +10354,20 @@ entries:
   tx-signer:
   - apiVersion: v2
     appVersion: 0.1.0
+    created: "2026-12-02T21:20:48.096769004Z"
+    dependencies:
+    - name: nodejs-app
+      repository: file://../nodejs-app
+      version: 0.4.2
+    description: Akash TX Signer Helm Chart
+    digest: c68624402d829877b67e41d2e4a3f110b7195e45989ac4d6f60c37194b965c49
+    name: tx-signer
+    type: application
+    urls:
+    - https://github.com/akash-network/helm-charts/releases/download/tx-signer-0.2.0/tx-signer-0.2.0.tgz
+    version: 0.2.0
+  - apiVersion: v2
+    appVersion: 0.1.0
     created: "2026-06-03T12:03:16.656084443Z"
     dependencies:
     - name: nodejs-app
@@ -10436,4 +10450,4 @@ entries:
     urls:
     - https://github.com/akash-network/helm-charts/releases/download/tx-signer-0.1.1/tx-signer-0.1.1.tgz
     version: 0.1.1
-generated: "2026-12-01T18:09:33.412578123Z"
+generated: "2026-12-02T21:20:48.098411044Z"
