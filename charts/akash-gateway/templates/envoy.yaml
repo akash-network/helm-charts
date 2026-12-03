@@ -1,0 +1,125 @@
+{{- if .Values.envoy.enabled }}
+{{- /*
+  Envoy Gateway: the GatewayClass, its EnvoyProxy and the Gateway-wide ClientTrafficPolicy.
+  Needs the Envoy Gateway controller in GatewayNamespace mode, so the proxies run in this
+  release's namespace, which tenant NetworkPolicies allow. Install and cutover steps:
+  https://akash.network/docs/providers/operations/envoy-gateway-migration/
+  Nothing here switches the Gateway: it uses this class only when gateway.gatewayClassName
+  is set to envoy.gatewayClassName.
+*/}}
+{{- $ports := list }}
+{{- range .Values.gateway.listeners }}
+{{- $ports = append $ports (int .port) }}
+{{- end }}
+{{- if .Values.gateway.https.enabled }}
+{{- $ports = append $ports 443 }}
+{{- end }}
+# Envoy runs as a DaemonSet bound to the node's host ports. Envoy Gateway shifts privileged
+# listener ports by 10000 inside the container (80 -> 10080) and declares only its metrics
+# and readiness ports, so the patch adds every listener port with its host port.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: {{ .Values.envoy.proxy.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "akash-gateway.labels" . | nindent 4 }}
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyService:
+        type: ClusterIP
+      envoyDaemonSet:
+        container:
+          # An attached EnvoyProxy replaces the controller's image default, so pin it here.
+          image: {{ .Values.envoy.proxy.image | quote }}
+          {{- with .Values.envoy.proxy.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+        patch:
+          type: StrategicMerge
+          value:
+            spec:
+              template:
+                spec:
+                  containers:
+                    - name: envoy
+                      ports:
+                        {{- range ($ports | uniq) }}
+                        - containerPort: {{ ternary (add . 10000) . (lt . 1024) }}
+                          hostPort: {{ . }}
+                          protocol: TCP
+                        {{- end }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: {{ .Values.envoy.gatewayClassName }}
+  labels:
+    {{- include "akash-gateway.labels" . | nindent 4 }}
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+  parametersRef:
+    group: gateway.envoyproxy.io
+    kind: EnvoyProxy
+    name: {{ .Values.envoy.proxy.name }}
+    namespace: {{ .Release.Namespace }}
+{{- if .Values.envoy.clientTrafficPolicy.enabled }}
+{{- /* One policy per port of the HTTP and HTTPS listeners: X-Forwarded-Port differs per
+  port, and listeners that share a port share one Envoy listener. */}}
+{{- $byPort := dict }}
+{{- range .Values.gateway.listeners }}
+{{- if or (eq .protocol "HTTP") (eq .protocol "HTTPS") }}
+{{- $k := toString .port }}
+{{- $_ := set $byPort $k (append (get $byPort $k | default list) .name) }}
+{{- end }}
+{{- end }}
+{{- if .Values.gateway.https.enabled }}
+{{- $_ := set $byPort "443" (concat (get $byPort "443" | default list) (list "https-wildcard" "https-custom")) }}
+{{- end }}
+{{- range $port := keys $byPort | sortAlpha }}
+---
+# A tenant route's BackendTrafficPolicy replaces, rather than merges with, a Gateway-level
+# one, so the provider renders every route policy complete; this policy only covers the
+# client side. It makes the request a tenant backend receives match what NGINX Gateway
+# Fabric sent: NGF overwrites the forwarding headers, so a client cannot spoof them.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: {{ printf "%s-client-%s" $.Values.gateway.name $port }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "akash-gateway.labels" $ | nindent 4 }}
+spec:
+  targetRefs:
+    {{- range get $byPort $port }}
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: {{ $.Values.gateway.name }}
+      sectionName: {{ . }}
+    {{- end }}
+  timeout:
+    http:
+      streamIdleTimeout: {{ $.Values.envoy.clientTrafficPolicy.streamIdleTimeout }}
+    tcp:
+      idleTimeout: {{ $.Values.envoy.clientTrafficPolicy.tcpIdleTimeout }}
+  headers:
+    withUnderscoresAction: DropHeader
+    earlyRequestHeaders:
+      set:
+        - name: X-Real-IP
+          value: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
+        - name: X-Forwarded-Host
+          value: "%REQ(:AUTHORITY)%"
+        - name: X-Forwarded-Port
+          value: {{ $port | quote }}
+  # Pass the path through as the client sent it, as NGF does. Envoy still resolves dot
+  # segments ("/a/../b").
+  path:
+    escapedSlashesAction: KeepUnchanged
+    disableMergeSlashes: true
+{{- end }}
+{{- end }}
+{{- end }}

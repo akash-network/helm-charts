@@ -1,3 +1,5 @@
-# charts/akash-hostname-operator for the provider e2e (ingress mode, like the provider).
+# charts/akash-hostname-operator for the provider e2e: Gateway API mode, like the provider.
+# No Gateway exists in kind, so name the implementation ("auto" reads the Gateway at startup).
 gatewayApi:
-  enabled: false
+  enabled: true
+  gatewayProvider: nginx

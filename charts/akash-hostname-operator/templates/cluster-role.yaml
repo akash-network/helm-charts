@@ -10,22 +10,9 @@ metadata:
     app.kubernetes.io/part-of: provider
 rules:
   - apiGroups:
-      - networking.k8s.io
-    resources:
-      - ingresses
-    verbs:
-      - get
-      - list
-      - create
-      - update
-      - delete
-      - deletecollection
-      - watch
-  - apiGroups:
       - gateway.networking.k8s.io
     resources:
       - httproutes
-      - gateways
     verbs:
       - get
       - list
@@ -34,10 +21,35 @@ rules:
       - delete
       - deletecollection
       - watch
+  # The operator reads the Gateway's GatewayClass to detect the implementation
+  # (gatewayApi.gatewayProvider: auto).
+  - apiGroups:
+      - gateway.networking.k8s.io
+    resources:
+      - gateways
+      - gatewayclasses
+    verbs:
+      - get
+      - list
+      - watch
+  # NGINX Gateway Fabric: http_options are rendered as SnippetsFilters.
   - apiGroups:
       - gateway.nginx.org
     resources:
       - snippetsfilters
+    verbs:
+      - get
+      - list
+      - create
+      - update
+      - delete
+      - deletecollection
+      - watch
+  # Envoy Gateway: http_options are rendered as BackendTrafficPolicies.
+  - apiGroups:
+      - gateway.envoyproxy.io
+    resources:
+      - backendtrafficpolicies
     verbs:
       - get
       - list

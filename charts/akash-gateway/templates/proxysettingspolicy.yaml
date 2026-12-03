@@ -1,3 +1,4 @@
+{{- if include "akash-gateway.nginxClass" . }}
 apiVersion: gateway.nginx.org/v1alpha1
 kind: ProxySettingsPolicy
 metadata:
@@ -16,3 +17,4 @@ spec:
       number: {{ .Values.proxySettings.buffersNumber }}
       size: {{ .Values.proxySettings.buffersSize | quote }}
     busyBuffersSize: {{ .Values.proxySettings.busyBuffersSize | quote }}
+{{- end }}

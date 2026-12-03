@@ -1,5 +1,7 @@
 # Default values for akash-gateway.
-# Install after: Gateway API CRDs and a Gateway implementation (e.g. NGINX Gateway Fabric).
+# Install after: Gateway API CRDs and a Gateway implementation (Envoy Gateway or NGINX Gateway Fabric).
+# Envoy Gateway install and the move from NGINX Gateway Fabric:
+#   https://akash.network/docs/providers/operations/envoy-gateway-migration/
 # Install in akash-gateway namespace: helm install akash-gateway . -n akash-gateway --create-namespace
 #
 # Setting your domain: use a values file (recommended) so it matches the rest of your stack, e.g.
@@ -16,7 +18,15 @@ domain: ""
 # Gateway resource
 gateway:
   name: akash-gateway
-  gatewayClassName: nginx
+  # GatewayClass of the Gateway: envoy.gatewayClassName (Envoy Gateway, default) or "nginx"
+  # (NGINX Gateway Fabric, kept for one release as the rollback path). Providers still on NGINX
+  # Gateway Fabric must set "nginx" until they cut over: changing the class of an existing
+  # Gateway moves all tenant traffic at once (see the migration doc linked at the top).
+  gatewayClassName: envoy
+  # Changing the class of an existing Gateway fails the upgrade unless it is the automatic move
+  # to Envoy Gateway (see migration) or this is true. Set it only for a manual switch, such as
+  # a rollback to NGINX Gateway Fabric.
+  confirmClassChange: false
   listeners:
     - name: http
       port: 80
@@ -78,6 +88,47 @@ tcpRoutes:
       port: 8444
       namespace: akash-services
 
+# Envoy Gateway (provider 0.17 and later). Creates the GatewayClass, the EnvoyProxy that runs
+# Envoy as a DaemonSet on the node's host ports, and the Gateway's ClientTrafficPolicies.
+# Install the Envoy Gateway CRDs and controller first, in GatewayNamespace mode (see the
+# migration doc linked at the top of this file). On its own this does not move traffic: the
+# Gateway uses the class only when gateway.gatewayClassName is envoy.gatewayClassName.
+envoy:
+  enabled: true
+  gatewayClassName: envoy
+  proxy:
+    # EnvoyProxy name, created in the release namespace
+    name: akash-envoy
+    image: docker.io/envoyproxy/envoy:distroless-v1.39.6
+    resources: {}
+  clientTrafficPolicy:
+    enabled: true
+    # Idle time allowed on an HTTP request stream before Envoy closes it
+    streamIdleTimeout: 60s
+    # Idle time allowed on a client connection
+    tcpIdleTimeout: 1h
+
+# Automatic move from NGINX Gateway Fabric to Envoy Gateway. When an upgrade switches the live
+# Gateway to envoy.gatewayClassName, helm hooks stop the hostname operator, migrate every tenant
+# route (provider-services migrate gateway --to envoy), and after the switch stop NGINX Gateway
+# Fabric, remove its proxies, wait until Envoy programs the Gateway and restart the operator.
+# Needs the hostname operator on provider 0.17+ with gatewayApi.gatewayProvider auto or envoy.
+migration:
+  enabled: true
+  # provider-services image that runs the migration (0.17 or later)
+  image: ghcr.io/akash-network/provider:0.17.0-rc0
+  hostnameOperator:
+    namespace: akash-services
+    deployment: operator-hostname
+    configMap: operator-hostname
+  # Namespace of the provider's manifest and ProviderHost resources
+  manifestNamespace: lease
+  # How long the post-upgrade hook waits for Envoy to program the Gateway. Keep helm's --timeout
+  # above the migration plus this.
+  timeoutSeconds: 300
+
+# NGINX Gateway Fabric only (ProxySettingsPolicy / ClientSettingsPolicy): not rendered while the
+# Gateway is on envoy.gatewayClassName.
 # NGINX proxy buffer settings (equivalent to ingress-nginx ConfigMap settings)
 proxySettings:
   bufferSize: "16k"

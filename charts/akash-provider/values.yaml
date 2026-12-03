@@ -244,27 +244,21 @@ letsEncrypt:
       serviceAccount:
         content: ""
 
-# When gatewayApi.enabled is true (default), Let's Encrypt uses Gateway API: an HTTPRoute
-# routes provider.{{ domain }}:80 to the provider for the HTTP-01 challenge.
-# The ingress block below is only used when gatewayApi.enabled is false (Ingress mode).
-
-# Ingress configuration (only for Let's Encrypt when gatewayApi.enabled is false)
-ingress:
-  # Ingress class name (default: akash-ingress-class)
-  className: "akash-ingress-class"
-
-# Gateway API configuration (default: enabled; set enabled: false to use Ingress)
+# Gateway API configuration. Tenant traffic always goes through Gateway API: provider 0.17
+# removed ingress-nginx mode. With Let's Encrypt on, an HTTPRoute routes provider.{{ domain }}:80
+# to the provider for the HTTP-01 challenge. The Gateway must exist before install
+# (charts/akash-gateway).
 gatewayApi:
-  # Enable Gateway API resources (HTTPRoute and TLSRoute). Gateway must exist before install.
-  # Migration: install CRDs, then NGINX Gateway Fabric (or other implementation), then create Gateway.
+  # Must stay true. false (the old Ingress mode) stops the install with an error.
   enabled: true
   # Name of existing Gateway to reference (e.g. akash-gateway from your gateway.yaml)
   gatewayName: "akash-gateway"
   # Namespace of the Gateway (default: akash-gateway; set to "" to use release namespace)
   gatewayNamespace: "akash-gateway"
-  # Gateway provider: how routes are built for your Gateway implementation (--gateway-provider).
-  # Supported: "nginx" (NGINX Gateway Fabric).
-  gatewayProvider: "nginx"
+  # Gateway API implementation (--gateway-provider): "auto" detects it from the Gateway's
+  # GatewayClass when the provider starts; "envoy" (Envoy Gateway) or "nginx" (NGINX Gateway
+  # Fabric) set it explicitly.
+  gatewayProvider: "auto"
 
 # Storage configuration
 storage:

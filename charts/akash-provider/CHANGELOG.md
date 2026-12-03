@@ -1,5 +1,55 @@
 # akash-provider chart: release notes
 
+## 20.0.0-rc0 (provider 0.17.0-rc0)
+
+Also in this release: `akash-inventory-operator`, `akash-hostname-operator` and `akash-ip-operator`
+20.0.0-rc0 (provider 0.17.0-rc0), `akash-gateway` 1.3.0.
+
+Upgrading from 19.x? Follow [Upgrade to provider v0.17 (Envoy Gateway)](https://akash.network/docs/providers/operations/envoy-gateway-migration/): install Envoy
+Gateway, upgrade the provider and operators with `--reset-then-reuse-values`, then upgrade
+`akash-gateway`, which migrates the tenant routes and switches to Envoy on its own.
+
+### Highlights
+
+- **Envoy Gateway is the default gateway.** Provider 0.17 routes tenant traffic through Envoy
+  Gateway or NGINX Gateway Fabric and detects which one from the Gateway's GatewayClass
+  (`gatewayApi.gatewayProvider: auto`, the new default). On Envoy Gateway, SDL `http_options` are
+  rendered as `BackendTrafficPolicy` objects. NGINX Gateway Fabric stays supported for one release
+  as the rollback path.
+- **`akash-gateway` 1.3.0 defaults to Envoy Gateway** (`gateway.gatewayClassName: envoy`,
+  `envoy.enabled: true`). It creates the `envoy` GatewayClass, an EnvoyProxy that runs Envoy as a
+  DaemonSet on the host ports of the Gateway's listeners, and ClientTrafficPolicies that keep the
+  headers and paths tenant backends receive the same as on NGINX Gateway Fabric. The NGINX Gateway
+  Fabric policies are rendered only while the Gateway is on NGINX Gateway Fabric.
+- **Upgrading `akash-gateway` moves a provider from NGINX Gateway Fabric to Envoy Gateway on its
+  own.** Helm hooks stop the hostname operator, migrate every tenant route
+  (`provider-services migrate gateway --to envoy`), switch the Gateway, stop NGINX Gateway Fabric
+  and remove its proxies once Envoy's are ready, then restart the operator. The outage lasts a few
+  seconds. If a check or the migration fails, the upgrade stops before the Gateway changes. Any
+  other class change (such as a rollback) fails unless `gateway.confirmClassChange=true` is set.
+
+### Breaking and potentially breaking changes
+
+| # | What changes | Who is affected | What to do |
+|---|---|---|---|
+| 1 | **Ingress mode is removed.** `gatewayApi.enabled: false` now stops the install with an error, in the provider and hostname operator charts. Provider 0.17 no longer supports ingress-nginx. | Providers still on ingress-nginx | Move to Gateway API with NGINX Gateway Fabric on chart 19.x first, then upgrade. |
+| 2 | **`akash-gateway` defaults to Envoy Gateway, and upgrading it moves the provider to Envoy** (see Highlights). It fails without the Envoy Gateway CRDs (`no matches for kind "EnvoyProxy"`), and its pre-upgrade check fails without the Envoy Gateway controller or while the hostname operator is older than 0.17 or set to `gatewayProvider: nginx`. NGINX Gateway Fabric is stopped by the upgrade and must then be uninstalled: it can't run next to Envoy. | Providers on NGINX Gateway Fabric | Follow the [upgrade guide](https://akash.network/docs/providers/operations/envoy-gateway-migration/). To stay on NGINX Gateway Fabric for now, set `gateway.gatewayClassName=nginx` (and `envoy.enabled=false` if Envoy Gateway isn't installed). |
+| 3 | **`gatewayApi.gatewayProvider` defaults to `auto`** (was `nginx`). `helm upgrade --reuse-values` keeps the old `nginx` default: upgrade with `--reset-then-reuse-values`. It applies to the provider and hostname operator charts: the implementation is detected from the Gateway's GatewayClass at startup. The hostname operator stops with an error if the Gateway doesn't exist or its class is neither Envoy Gateway nor NGINX Gateway Fabric (the provider only logs it). | Everyone | Install `akash-gateway` before the operators, or set `gatewayProvider` explicitly. After the Gateway's class changes, restart the hostname operator. |
+| 4 | **The hostname operator's ClusterRole changed**: it gains read access to GatewayClasses and full access to `backendtrafficpolicies.gateway.envoyproxy.io`, keeps SnippetsFilters, and loses Ingress access and write access to Gateways. | Clusters that manage the operator's RBAC outside the chart | Apply the same rules. |
+| 5 | **The Let's Encrypt challenge Ingress (`templates/ingress.yaml`) and `ingress.className` are gone.** The challenge is always served through the Gateway (HTTPRoute). | Providers that set `ingress.className` | Nothing: the setting is ignored. |
+| 6 | **`AP_INGRESS_MODE` is no longer rendered** (provider and hostname operator). | Tooling that reads it from the ConfigMaps | Tenant traffic is always Gateway API. |
+
+### Before you upgrade
+
+1. Run the provider on Gateway API with NGINX Gateway Fabric on chart 19.x. Upgrading straight from
+   ingress-nginx is not supported.
+2. Install the Gateway API v1.6.1 and Envoy Gateway CRDs and the Envoy Gateway controller (v1.9.4,
+   GatewayNamespace mode).
+3. Upgrade the hostname operator, inventory operator, ip operator and provider to 20.0.0-rc0 with
+   `--reset-then-reuse-values`. They detect NGINX Gateway Fabric and behave as before.
+4. Upgrade `akash-gateway` to 1.3.0 (`--timeout 15m`): it migrates the routes and switches to Envoy.
+5. Uninstall NGINX Gateway Fabric. Details: [upgrade guide](https://akash.network/docs/providers/operations/envoy-gateway-migration/).
+
 ## 19.1.0 (provider 0.16.7)
 
 Also in this release: `akash-inventory-operator`, `akash-hostname-operator` and `akash-ip-operator`
