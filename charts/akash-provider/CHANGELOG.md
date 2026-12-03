@@ -43,7 +43,7 @@ Gateway, upgrade the provider and operators with `--reset-then-reuse-values`, th
 
 1. Run the provider on Gateway API with NGINX Gateway Fabric on chart 19.x. Upgrading straight from
    ingress-nginx is not supported.
-2. Install the Gateway API v1.6.1 and Envoy Gateway CRDs and the Envoy Gateway controller (v1.9.3,
+2. Install the Gateway API v1.6.1 and Envoy Gateway CRDs and the Envoy Gateway controller (v1.9.4,
    GatewayNamespace mode).
 3. Upgrade the hostname operator, inventory operator, ip operator and provider to 20.0.0-rc0 with
    `--reset-then-reuse-values`. They detect NGINX Gateway Fabric and behave as before.
