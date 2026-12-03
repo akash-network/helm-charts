@@ -1,7 +1,7 @@
 apiVersion: v2
 name: akash-gateway
-description: Gateway API Gateway and TCPRoutes for Akash (install after Gateway API CRDs and NGINX Gateway Fabric)
+description: Gateway API Gateway and TCPRoutes for Akash, for NGINX Gateway Fabric or Envoy Gateway (install after the Gateway API CRDs and the implementation)
 
 type: application
 
-version: 1.2.1
+version: 1.3.0

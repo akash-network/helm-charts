@@ -8,7 +8,7 @@ metadata:
     {{- include "akash-hostname-operator.labels" . | nindent 4 }}
 spec:
   parentRefs:
-  - name: {{ required "gatewayApi.gatewayName is required when gatewayApi.enabled is true" .Values.gatewayApi.gatewayName }}
+  - name: {{ required "gatewayApi.gatewayName is required" .Values.gatewayApi.gatewayName }}
     namespace: {{ .Values.gatewayApi.gatewayNamespace | default .Release.Namespace }}
   hostnames:
   - akash-hostname-operator.localhost

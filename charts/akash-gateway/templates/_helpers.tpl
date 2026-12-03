@@ -53,3 +53,12 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- printf "*.ingress.%s" (include "akash-gateway.ingressBaseDomain" .) -}}
 {{- end -}}
 {{- end -}}
+
+{{/*
+  Non-empty while the Gateway is on NGINX Gateway Fabric, i.e. not on the Envoy Gateway class.
+  The gateway.nginx.org policies render only then: Envoy Gateway ignores them, and their CRDs go
+  away once NGINX Gateway Fabric is uninstalled.
+*/}}
+{{- define "akash-gateway.nginxClass" -}}
+{{- if ne .Values.gateway.gatewayClassName .Values.envoy.gatewayClassName -}}true{{- end -}}
+{{- end -}}

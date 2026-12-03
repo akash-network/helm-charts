@@ -1,4 +1,4 @@
-{{- if and .Values.gatewayApi.enabled .Values.letsEncrypt.enabled }}
+{{- if .Values.letsEncrypt.enabled }}
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -8,7 +8,7 @@ metadata:
     {{- include "provider.labels" . | nindent 4 }}
 spec:
   parentRefs:
-  - name: {{ required "gatewayApi.gatewayName is required when gatewayApi.enabled is true" .Values.gatewayApi.gatewayName }}
+  - name: {{ required "gatewayApi.gatewayName is required" .Values.gatewayApi.gatewayName }}
     namespace: {{ .Values.gatewayApi.gatewayNamespace | default .Release.Namespace }}
   hostnames:
   - provider.{{ .Values.domain }}
