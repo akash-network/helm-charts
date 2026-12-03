@@ -18,11 +18,14 @@ domain: ""
 # Gateway resource
 gateway:
   name: akash-gateway
-  # GatewayClass of the Gateway: "nginx" (NGINX Gateway Fabric) or envoy.gatewayClassName
-  # (Envoy Gateway, with envoy.enabled). Changing it moves all tenant traffic to the other
-  # implementation at once: follow the cutover steps in the Envoy Gateway migration doc
-  # (link at the top of this file), don't just flip it.
-  gatewayClassName: nginx
+  # GatewayClass of the Gateway: envoy.gatewayClassName (Envoy Gateway, default) or "nginx"
+  # (NGINX Gateway Fabric, kept for one release as the rollback path). Providers still on NGINX
+  # Gateway Fabric must set "nginx" until they cut over: changing the class of an existing
+  # Gateway moves all tenant traffic at once (see the migration doc linked at the top).
+  gatewayClassName: envoy
+  # Changing the class of an existing Gateway fails the upgrade unless this is true. Set it
+  # only for the cutover (or rollback) step itself.
+  confirmClassChange: false
   listeners:
     - name: http
       port: 80
@@ -86,12 +89,11 @@ tcpRoutes:
 
 # Envoy Gateway (provider 0.17 and later). Creates the GatewayClass, the EnvoyProxy that runs
 # Envoy as a DaemonSet on the node's host ports, and the Gateway's ClientTrafficPolicies.
-# Install the Envoy Gateway controller first, in GatewayNamespace mode (see the migration doc
-# linked at the top of this file).
-# Enabling this does not move traffic: the Gateway switches only when gateway.gatewayClassName
-# is set to envoy.gatewayClassName.
+# Install the Envoy Gateway CRDs and controller first, in GatewayNamespace mode (see the
+# migration doc linked at the top of this file). On its own this does not move traffic: the
+# Gateway uses the class only when gateway.gatewayClassName is envoy.gatewayClassName.
 envoy:
-  enabled: false
+  enabled: true
   gatewayClassName: envoy
   proxy:
     # EnvoyProxy name, created in the release namespace

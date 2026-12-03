@@ -5,37 +5,44 @@
 Also in this release: `akash-inventory-operator`, `akash-hostname-operator` and `akash-ip-operator`
 20.0.0-rc0 (provider 0.17.0-rc0), `akash-gateway` 1.3.0.
 
+Upgrading from 19.x? Follow [Upgrade to provider v0.17 (Envoy Gateway)](https://akash.network/docs/providers/operations/envoy-gateway-migration/): Envoy Gateway is
+installed first, and the tenant routes are migrated during the upgrade.
+
 ### Highlights
 
-- **Envoy Gateway support.** Provider 0.17 routes tenant traffic through Envoy Gateway or NGINX
-  Gateway Fabric, and detects which one from the Gateway's GatewayClass
+- **Envoy Gateway is the default gateway.** Provider 0.17 routes tenant traffic through Envoy
+  Gateway or NGINX Gateway Fabric and detects which one from the Gateway's GatewayClass
   (`gatewayApi.gatewayProvider: auto`, the new default). On Envoy Gateway, SDL `http_options` are
   rendered as `BackendTrafficPolicy` objects. NGINX Gateway Fabric stays supported for one release
   as the rollback path.
-- **`akash-gateway` 1.3.0 can create the Envoy Gateway pieces**: with `envoy.enabled: true` it
-  creates the `envoy` GatewayClass, an EnvoyProxy that runs Envoy as a DaemonSet on the node's host
-  ports, and ClientTrafficPolicies that keep the headers and paths tenant backends receive the same
-  as on NGINX Gateway Fabric. It does not switch the Gateway: see
-  [Envoy Gateway migration](https://akash.network/docs/providers/operations/envoy-gateway-migration/).
+- **`akash-gateway` 1.3.0 defaults to Envoy Gateway** (`gateway.gatewayClassName: envoy`,
+  `envoy.enabled: true`). It creates the `envoy` GatewayClass, an EnvoyProxy that runs Envoy as a
+  DaemonSet on the host ports of the Gateway's listeners, and ClientTrafficPolicies that keep the
+  headers and paths tenant backends receive the same as on NGINX Gateway Fabric. The NGINX Gateway
+  Fabric policies are rendered only while the Gateway is on NGINX Gateway Fabric.
+- **`akash-gateway` won't switch a running Gateway by accident.** An upgrade that would change the
+  class of the existing Gateway fails with an error unless `gateway.confirmClassChange=true` is set.
 
 ### Breaking and potentially breaking changes
 
 | # | What changes | Who is affected | What to do |
 |---|---|---|---|
-| 1 | **Ingress mode is removed.** `gatewayApi.enabled: false` now stops the install with an error, in the provider and hostname operator charts. Provider 0.17 no longer supports ingress-nginx. | Providers still on ingress-nginx | Move to Gateway API on chart 19.x first (`gatewayApi.enabled: true`), then upgrade. |
-| 2 | **`gatewayApi.gatewayProvider` defaults to `auto`** (was `nginx`) in the provider and hostname operator charts: the implementation is detected from the Gateway's GatewayClass at startup. The hostname operator stops with an error if the Gateway doesn't exist or its class is neither Envoy Gateway nor NGINX Gateway Fabric (the provider only logs it). | Everyone | Make sure the Gateway exists before upgrading, or set `gatewayProvider` explicitly. After changing the Gateway's class, restart the hostname operator. |
-| 3 | **The hostname operator's ClusterRole changed**: it gains read access to GatewayClasses and full access to `backendtrafficpolicies.gateway.envoyproxy.io`, keeps SnippetsFilters, and loses Ingress access and write access to Gateways. | Clusters that manage the operator's RBAC outside the chart | Apply the same rules. |
-| 4 | **The Let's Encrypt challenge Ingress (`templates/ingress.yaml`) and `ingress.className` are gone.** The challenge is always served through the Gateway (HTTPRoute). | Providers that set `ingress.className` | Nothing: the setting is ignored. |
-| 5 | **`AP_INGRESS_MODE` is no longer rendered** (provider and hostname operator). | Tooling that reads it from the ConfigMaps | Tenant traffic is always Gateway API. |
+| 1 | **Ingress mode is removed.** `gatewayApi.enabled: false` now stops the install with an error, in the provider and hostname operator charts. Provider 0.17 no longer supports ingress-nginx. | Providers still on ingress-nginx | Move to Gateway API with NGINX Gateway Fabric on chart 19.x first, then upgrade. |
+| 2 | **`akash-gateway` defaults to Envoy Gateway** and creates Envoy Gateway resources by default. Upgrading it fails without the Envoy Gateway CRDs (`no matches for kind "EnvoyProxy"`), and fails while the Gateway is on NGINX Gateway Fabric unless the class is kept (`gateway.gatewayClassName=nginx`) or the switch is confirmed (`gateway.confirmClassChange=true`). | Providers on NGINX Gateway Fabric | Install Envoy Gateway first and follow the [upgrade guide](https://akash.network/docs/providers/operations/envoy-gateway-migration/), which keeps NGINX Gateway Fabric until the routes are migrated. To stay on NGINX Gateway Fabric for now, set `gateway.gatewayClassName=nginx` (and `envoy.enabled=false` if Envoy Gateway isn't installed). |
+| 3 | **`gatewayApi.gatewayProvider` defaults to `auto`** (was `nginx`) in the provider and hostname operator charts: the implementation is detected from the Gateway's GatewayClass at startup. The hostname operator stops with an error if the Gateway doesn't exist or its class is neither Envoy Gateway nor NGINX Gateway Fabric (the provider only logs it). | Everyone | Install `akash-gateway` before the operators, or set `gatewayProvider` explicitly. After the Gateway's class changes, restart the hostname operator. |
+| 4 | **The hostname operator's ClusterRole changed**: it gains read access to GatewayClasses and full access to `backendtrafficpolicies.gateway.envoyproxy.io`, keeps SnippetsFilters, and loses Ingress access and write access to Gateways. | Clusters that manage the operator's RBAC outside the chart | Apply the same rules. |
+| 5 | **The Let's Encrypt challenge Ingress (`templates/ingress.yaml`) and `ingress.className` are gone.** The challenge is always served through the Gateway (HTTPRoute). | Providers that set `ingress.className` | Nothing: the setting is ignored. |
+| 6 | **`AP_INGRESS_MODE` is no longer rendered** (provider and hostname operator). | Tooling that reads it from the ConfigMaps | Tenant traffic is always Gateway API. |
 
 ### Before you upgrade
 
-1. Run the provider on Gateway API with chart 19.x (`gatewayApi.enabled: true`) and NGINX Gateway
-   Fabric. Upgrading straight from ingress-nginx is not supported.
-2. Upgrade `akash-gateway` to 1.3.0, then the hostname operator, inventory operator, ip operator and
-   provider charts to 20.0.0-rc0. With `gatewayProvider: auto` they detect NGINX Gateway Fabric and
-   behave as before.
-3. Move to Envoy Gateway when ready: [Envoy Gateway migration](https://akash.network/docs/providers/operations/envoy-gateway-migration/).
+1. Run the provider on Gateway API with NGINX Gateway Fabric on chart 19.x. Upgrading straight from
+   ingress-nginx is not supported.
+2. Install the Gateway API v1.6.1 and Envoy Gateway CRDs and the Envoy Gateway controller (v1.9.3,
+   GatewayNamespace mode).
+3. Follow the [upgrade guide](https://akash.network/docs/providers/operations/envoy-gateway-migration/): upgrade `akash-gateway` keeping NGINX Gateway Fabric, upgrade the
+   operators and provider, then migrate the routes (`provider-services migrate gateway --to envoy`)
+   and switch the Gateway to Envoy.
 
 ## 19.1.0 (provider 0.16.7)
 
