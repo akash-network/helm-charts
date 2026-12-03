@@ -1,0 +1,236 @@
+{{- if include "akash-gateway.autoMigrate" . }}
+{{- $live := include "akash-gateway.liveClass" . }}
+{{- $name := printf "%s-gateway-migration" .Release.Name }}
+{{- /*
+  Moves the live Gateway from NGINX Gateway Fabric to Envoy Gateway during `helm upgrade`:
+  - pre-upgrade: stop the hostname operator and migrate every tenant route to Envoy
+    (provider-services migrate gateway --to envoy). On failure the operator is restarted and
+    the upgrade stops before the Gateway changes class.
+  - the upgrade itself switches the Gateway's class.
+  - post-upgrade: stop NGINX Gateway Fabric and remove its proxies for this Gateway (they hold
+    the host ports, and NGINX Gateway Fabric recreates them while it runs), wait until Envoy
+    programs the Gateway, then start the hostname operator again, which detects Envoy.
+  Rendered only for that upgrade: never on install, nor once the Gateway is on Envoy.
+*/}}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "akash-gateway.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-upgrade,post-upgrade
+    helm.sh/hook-weight: "-10"
+    helm.sh/hook-delete-policy: before-hook-creation
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "akash-gateway.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-upgrade,post-upgrade
+    helm.sh/hook-weight: "-10"
+    helm.sh/hook-delete-policy: before-hook-creation
+rules:
+  # provider-services migrate gateway: what the hostname operator renders, and the leases
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [httproutes]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [gateways, gatewayclasses]
+    verbs: [get, list, watch]
+  - apiGroups: [gateway.nginx.org]
+    resources: [snippetsfilters]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [gateway.envoyproxy.io]
+    resources: [backendtrafficpolicies]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [akash.network]
+    resources: [manifests, providerhosts]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [namespaces, services, pods, configmaps]
+    verbs: [get, list]
+  # stopping and restarting the hostname operator, stopping NGINX Gateway Fabric
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, list, patch]
+  - apiGroups: [apps]
+    resources: [deployments/scale]
+    verbs: [get, patch, update]
+  # waiting for Envoy's proxies, removing NGINX Gateway Fabric's proxies for this Gateway
+  - apiGroups: [apps]
+    resources: [daemonsets, deployments]
+    verbs: [get, list, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "akash-gateway.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-upgrade,post-upgrade
+    helm.sh/hook-weight: "-10"
+    helm.sh/hook-delete-policy: before-hook-creation
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}-routes
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "akash-gateway.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        {{- include "akash-gateway.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ $name }}
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: {{ .Values.migration.image | quote }}
+          command:
+            - bash
+            - -c
+            - |
+              {{- include "akash-gateway.migrationPrelude" . | nindent 14 }}
+
+              log "moving Gateway $GW_NS/$GW_NAME from {{ $live }} to {{ .Values.gateway.gatewayClassName }}"
+
+              # Envoy Gateway must be installed first (CRDs and controller).
+              if [[ $(kapi GET "/apis/apps/v1/deployments?labelSelector=control-plane=envoy-gateway" | jq '.items | length') == 0 ]]; then
+                log "ERROR: no Envoy Gateway controller found (deployment labeled control-plane=envoy-gateway). Install Envoy Gateway first."
+                exit 1
+              fi
+
+              # The hostname operator must be provider 0.17 or later and detect the
+              # implementation; with "nginx" it would render NGINX routes on Envoy.
+              dep=$(kapi GET "$(op_path)")
+              image=$(jq -r '.spec.template.spec.containers[0].image' <<<"$dep")
+              tag=${image##*:}; tag=${tag#v}
+              if [[ $tag =~ ^0\.([0-9]+)\. ]] && (( BASH_REMATCH[1] < 17 )); then
+                log "ERROR: hostname operator $OP_NS/$OP_NAME runs $image. Upgrade akash-hostname-operator and the provider to 20.x first."
+                exit 1
+              fi
+              provider=$(kapi GET "/api/v1/namespaces/$OP_NS/configmaps/$OP_CM" | jq -r '.data["gateway-provider"] // "auto"')
+              if [[ $provider != auto && $provider != envoy ]]; then
+                log "ERROR: hostname operator gateway provider is \"$provider\". Upgrade akash-hostname-operator with --reset-then-reuse-values (gatewayApi.gatewayProvider: auto), or set it to envoy."
+                exit 1
+              fi
+
+              replicas=$(jq -r '.spec.replicas // 1' <<<"$dep")
+              (( replicas > 0 )) || replicas=1
+              kpatch "$(op_path)" "{\"metadata\":{\"annotations\":{\"$REPLICAS_ANNOTATION\":\"$replicas\"}}}"
+              scale_operator 0
+              for i in $(seq 1 120); do
+                [[ $(operator_pods) == 0 ]] && break
+                sleep 1
+              done
+              [[ $(operator_pods) == 0 ]] || { log "ERROR: hostname operator pods did not stop"; scale_operator "$replicas"; exit 1; }
+
+              if ! provider-services migrate gateway --to envoy \
+                  --gateway-name "$GW_NAME" --gateway-namespace "$GW_NS" \
+                  --k8s-manifest-ns {{ .Values.migration.manifestNamespace | quote }}; then
+                log "ERROR: route migration failed; the Gateway stays on {{ $live }}"
+                scale_operator "$replicas"
+                exit 1
+              fi
+              log "routes migrated; the upgrade switches the Gateway to Envoy next"
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}-switch
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "akash-gateway.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        {{- include "akash-gateway.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ $name }}
+      restartPolicy: Never
+      containers:
+        - name: switch
+          image: {{ .Values.migration.image | quote }}
+          command:
+            - bash
+            - -c
+            - |
+              {{- include "akash-gateway.migrationPrelude" . | nindent 14 }}
+
+              restore_operator() {
+                local replicas
+                replicas=$(kapi GET "$(op_path)" | jq -r --arg a "$REPLICAS_ANNOTATION" '.metadata.annotations[$a] // "1"')
+                scale_operator "$replicas"
+                kpatch "$(op_path)" "{\"metadata\":{\"annotations\":{\"$REPLICAS_ANNOTATION\":null}}}"
+              }
+              trap restore_operator EXIT
+
+              # Envoy Gateway's controller may have been stopped by an earlier rollback.
+              for d in $(kapi GET "/apis/apps/v1/deployments?labelSelector=control-plane=envoy-gateway" \
+                  | jq -r '.items[] | select((.spec.replicas // 1) == 0) | "\(.metadata.namespace)/\(.metadata.name)"'); do
+                kpatch "/apis/apps/v1/namespaces/${d%/*}/deployments/${d#*/}/scale" '{"spec":{"replicas":1}}'
+                log "started Envoy Gateway controller $d"
+              done
+
+              # Free the host ports only once Envoy's proxies exist (they wait for the ports), so
+              # the outage lasts from here until they start, not while Envoy provisions them.
+              log "waiting for Envoy to create its proxies"
+              for i in $(seq 1 {{ .Values.migration.timeoutSeconds | int }}); do
+                [[ $(kapi GET "/apis/apps/v1/namespaces/$GW_NS/daemonsets?labelSelector=gateway.envoyproxy.io/owning-gateway-name=$GW_NAME" | jq '.items | length') != 0 ]] && break
+                [[ $(kapi GET "/apis/apps/v1/namespaces/$GW_NS/deployments?labelSelector=gateway.envoyproxy.io/owning-gateway-name=$GW_NAME" | jq '.items | length') != 0 ]] && break
+                sleep 1
+              done
+
+              # NGINX Gateway Fabric recreates its proxies while it runs, and they hold the
+              # host ports Envoy needs: stop its controller, then remove the proxies.
+              for d in $(kapi GET "/apis/apps/v1/deployments?labelSelector=app.kubernetes.io/name=nginx-gateway-fabric" \
+                  | jq -r '.items[] | "\(.metadata.namespace)/\(.metadata.name)"'); do
+                kpatch "/apis/apps/v1/namespaces/${d%/*}/deployments/${d#*/}/scale" '{"spec":{"replicas":0}}'
+                log "stopped NGINX Gateway Fabric controller $d"
+              done
+              for kind in daemonsets deployments; do
+                if kapi DELETE "/apis/apps/v1/namespaces/$GW_NS/$kind/$GW_NAME-{{ $live }}" >/dev/null 2>&1; then
+                  log "deleted NGINX Gateway Fabric proxies $kind/$GW_NAME-{{ $live }}"
+                fi
+              done
+
+              log "waiting for Envoy to program the Gateway"
+              for i in $(seq 1 {{ .Values.migration.timeoutSeconds | int }}); do
+                if kapi GET "/apis/gateway.networking.k8s.io/v1/namespaces/$GW_NS/gateways/$GW_NAME" | jq -e \
+                    '.metadata.generation as $g | .status.conditions[]? | select(.type == "Programmed" and .status == "True" and .observedGeneration == $g)' >/dev/null; then
+                  log "Gateway programmed by Envoy"
+                  exit 0   # the EXIT trap restarts the hostname operator, which detects Envoy
+                fi
+                sleep 1
+              done
+              log "ERROR: Envoy did not program the Gateway within {{ .Values.migration.timeoutSeconds }}s"
+              exit 1
+{{- end }}

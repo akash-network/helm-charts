@@ -1,10 +1,11 @@
 {{- /*
-  Changing the class of a live Gateway moves all tenant traffic to the other implementation at
-  once, so an upgrade must not do it by accident (e.g. a new default class).
+  Changing the class of a live Gateway moves all tenant traffic at once. Moving to Envoy Gateway
+  is automated (migration.yaml); any other change, such as a rollback, needs
+  gateway.confirmClassChange=true and the manual steps.
 */}}
-{{- $live := lookup "gateway.networking.k8s.io/v1" "Gateway" .Release.Namespace .Values.gateway.name }}
-{{- if and $live (ne $live.spec.gatewayClassName .Values.gateway.gatewayClassName) (not .Values.gateway.confirmClassChange) }}
-{{- fail (printf "Gateway %s/%s uses GatewayClass %q; this upgrade would switch it to %q and move all tenant traffic at once. To keep it, set gateway.gatewayClassName=%s. To switch, follow https://akash.network/docs/providers/operations/envoy-gateway-migration/ and set gateway.confirmClassChange=true for that step." .Release.Namespace .Values.gateway.name $live.spec.gatewayClassName .Values.gateway.gatewayClassName $live.spec.gatewayClassName) }}
+{{- $live := include "akash-gateway.liveClass" . }}
+{{- if and $live (ne $live .Values.gateway.gatewayClassName) (not (include "akash-gateway.autoMigrate" .)) (not .Values.gateway.confirmClassChange) }}
+{{- fail (printf "Gateway %s/%s uses GatewayClass %q; this upgrade would switch it to %q and move all tenant traffic at once. To keep it, set gateway.gatewayClassName=%s. To switch, follow https://akash.network/docs/providers/operations/envoy-gateway-migration/ and set gateway.confirmClassChange=true." .Release.Namespace .Values.gateway.name $live .Values.gateway.gatewayClassName $live) }}
 {{- end }}
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
