@@ -1,0 +1,16 @@
+{{- if .Values.keyService.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Chart.Name }}-{{ .Values.chain }}-key-service
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app: {{ .Chart.Name }}-{{ .Values.chain }}-key-service
+  ports:
+    - protocol: TCP
+      port: 3000
+      targetPort: api-port
+      name: api-port
+  type: ClusterIP
+{{- end }}
