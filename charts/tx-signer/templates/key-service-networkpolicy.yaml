@@ -1,0 +1,24 @@
+{{- if and .Values.keyService.enabled .Values.keyService.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Chart.Name }}-{{ .Values.chain }}-key-service
+  namespace: {{ include "tx-signer.keyServiceNamespace" . }}
+spec:
+  podSelector:
+    matchLabels:
+      app: {{ .Chart.Name }}-{{ .Values.chain }}-key-service
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Release.Namespace }}
+          podSelector:
+            matchLabels:
+              app: {{ .Chart.Name }}-{{ .Values.chain }}
+      ports:
+        - protocol: TCP
+          port: 3000
+{{- end }}
