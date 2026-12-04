@@ -28,10 +28,16 @@ fundingControls:
 keyService:
   enabled: false
   replicas: 1
+  # Defaults to the release namespace. A namespace of its own, which must exist, keeps the seeds
+  # away from everyone who can run commands in the pods of the release namespace. The address the
+  # signer is given is then http://tx-signer-<chain>-key-service.<namespace>:3000.
+  namespace: ""
   # The seeds come from a Doppler project of their own, config <namespace>-<chain>, so reading the
-  # signer's secrets does not include them. A token that reads only that project keeps it so.
+  # signer's secrets does not include them.
   dopplerProject: tx-signer-key-service
-  dopplerTokenSecret: console-token-secret
+  # Required. The secret in doppler-operator-system that holds a Doppler token scoped to that
+  # project alone. The token the other apps share (console-token-secret) must not be able to read it.
+  dopplerTokenSecret: ""
   # The identity that may decrypt the seeds. Give the signer's own identity no access to that key.
   workloadIdentity:
     enabled: false

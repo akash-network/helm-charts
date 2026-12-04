@@ -1,0 +1,10 @@
+{{- if .Values.keyService.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Chart.Name }}-{{ .Values.chain }}-key-service-config
+  namespace: {{ include "tx-signer.keyServiceNamespace" . }}
+data:
+{{ include "app.env" . | indent 2 }}
+  SIGNER_ROLE: key-service
+{{- end }}

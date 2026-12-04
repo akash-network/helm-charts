@@ -3,7 +3,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: {{ .Chart.Name }}-{{ .Values.chain }}-key-service
-  namespace: {{ .Release.Namespace }}
+  namespace: {{ include "tx-signer.keyServiceNamespace" . }}
 spec:
   selector:
     app: {{ .Chart.Name }}-{{ .Values.chain }}-key-service
