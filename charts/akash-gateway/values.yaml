@@ -116,7 +116,7 @@ envoy:
 migration:
   enabled: true
   # provider-services image that runs the migration (0.17 or later)
-  image: ghcr.io/akash-network/provider:0.17.0-rc0
+  image: ghcr.io/akash-network/provider:0.17.0
   hostnameOperator:
     namespace: akash-services
     deployment: operator-hostname

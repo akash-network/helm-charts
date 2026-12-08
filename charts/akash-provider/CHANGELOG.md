@@ -1,9 +1,9 @@
 # akash-provider chart: release notes
 
-## 20.0.0-rc0 (provider 0.17.0-rc0)
+## 20.0.0 (provider 0.17.0)
 
 Also in this release: `akash-inventory-operator`, `akash-hostname-operator` and `akash-ip-operator`
-20.0.0-rc0 (provider 0.17.0-rc0), `akash-gateway` 1.3.0.
+20.0.0 (provider 0.17.0), `akash-gateway` 1.3.0.
 
 Upgrading from 19.x? Follow [Upgrade to provider v0.17 (Envoy Gateway)](https://akash.network/docs/providers/operations/envoy-gateway-migration/): install Envoy
 Gateway, upgrade the provider and operators with `--reset-then-reuse-values`, then upgrade
@@ -45,7 +45,7 @@ Gateway, upgrade the provider and operators with `--reset-then-reuse-values`, th
    ingress-nginx is not supported.
 2. Install the Gateway API v1.6.1 and Envoy Gateway CRDs and the Envoy Gateway controller (v1.9.4,
    GatewayNamespace mode).
-3. Upgrade the hostname operator, inventory operator, ip operator and provider to 20.0.0-rc0 with
+3. Upgrade the hostname operator, inventory operator, ip operator and provider to 20.0.0 with
    `--reset-then-reuse-values`. They detect NGINX Gateway Fabric and behave as before.
 4. Upgrade `akash-gateway` to 1.3.0 (`--timeout 15m`): it migrates the routes and switches to Envoy.
 5. Uninstall NGINX Gateway Fabric. Details: [upgrade guide](https://akash.network/docs/providers/operations/envoy-gateway-migration/).
