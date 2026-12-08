@@ -38,14 +38,6 @@ service:
   type: ClusterIP
   port: 8188
 
-ingress:
-  enabled: false
-  className: "akash-ingress-class"
-  annotations: {}
-    # kubernetes.io/ingress.class: nginx
-    # kubernetes.io/tls-acme: "true"
-  hosts: {}
-
 # Gateway API configuration. The operator always routes tenant hostnames through Gateway API:
 # provider 0.17 removed ingress-nginx mode. The Gateway must be created separately.
 gatewayApi:
