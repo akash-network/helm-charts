@@ -11,8 +11,11 @@ attributes:
   value: localnet
 - key: host
   value: akash
-# No ACME or Gateway API in kind: avoids Let's Encrypt calls and Gateway CRDs.
+# No ACME in kind: avoids Let's Encrypt calls.
 letsEncrypt:
   enabled: false
+# Gateway API mode (provider 0.17 has no Ingress mode). No Gateway exists in kind; "nginx" is
+# also the only value the released chart's provider (0.16.x, upgrade tests) accepts.
 gatewayApi:
-  enabled: false
+  enabled: true
+  gatewayProvider: nginx

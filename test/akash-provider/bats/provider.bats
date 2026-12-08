@@ -366,10 +366,10 @@ YAML
     helm template akash-hostname-operator "$CHARTS/akash-hostname-operator" "$@" --show-only templates/config.yaml |
       sed -n 's/^  gateway-provider: //p'
   }
-  expect_eq "$(provider_env)" '"nginx"' "provider default"
+  expect_eq "$(provider_env)" '"auto"' "provider default"
   expect_eq "$(provider_env --set gatewayApi.gatewayProvider=other)" '"other"' "provider setting"
-  expect_eq "$(provider_env --set gatewayApi.gatewayProvider=null)" '"nginx"' "provider, key missing"
-  expect_eq "$(operator_cm)" '"nginx"' "hostname operator default"
+  expect_eq "$(provider_env --set gatewayApi.gatewayProvider=null)" '"auto"' "provider, key missing"
+  expect_eq "$(operator_cm)" '"auto"' "hostname operator default"
   expect_eq "$(operator_cm --set gatewayApi.gatewayProvider=other)" '"other"' "hostname operator setting"
   helm template akash-hostname-operator "$CHARTS/akash-hostname-operator" --show-only templates/deployment.yaml |
     grep -A4 'name: AP_GATEWAY_PROVIDER' | grep -q 'key: gateway-provider' ||
@@ -387,4 +387,23 @@ YAML
     DEPLOYMENT_NETWORK_POLICIES_ENABLED AP_GATEWAY_IMPLEMENTATION; do
     ! grep -qE "^  $v:" <<<"$output" || { echo "$v is still rendered" >&2; false; }
   done
+}
+
+@test "21 ingress mode removed: gatewayApi.enabled=false stops the install; no AP_INGRESS_MODE; operator RBAC for Envoy Gateway" {
+  local chart args out
+  for chart in akash-provider akash-hostname-operator; do
+    args=()
+    [[ "$chart" == akash-provider ]] && args=(--set from="$(addr)" --set key=eA== --set keysecret=eA== --set domain=x.test)
+    run helm template "$chart" "$CHARTS/$chart" "${args[@]}" --set gatewayApi.enabled=false
+    [[ "$status" -ne 0 ]] || { echo "$chart: gatewayApi.enabled=false was accepted" >&2; false; }
+    grep -q 'provider 0.17 removed ingress-nginx mode' <<<"$output" || { echo "$chart: no clear error: $output" >&2; false; }
+
+    out=$(helm template "$chart" "$CHARTS/$chart" "${args[@]}")
+    ! grep -qiE 'AP_INGRESS_MODE|ingress-mode' <<<"$out" || { echo "$chart still renders the ingress mode" >&2; false; }
+  done
+
+  out=$(helm template akash-hostname-operator "$CHARTS/akash-hostname-operator" --show-only templates/cluster-role.yaml)
+  grep -q 'backendtrafficpolicies' <<<"$out" || { echo "operator cannot manage BackendTrafficPolicies" >&2; false; }
+  grep -q 'gatewayclasses' <<<"$out" || { echo "operator cannot read GatewayClasses (gatewayProvider: auto)" >&2; false; }
+  ! grep -q 'ingresses' <<<"$out" || { echo "operator still has Ingress RBAC" >&2; false; }
 }

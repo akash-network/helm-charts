@@ -114,15 +114,17 @@ Setting `bidpricescript` switches pricing from the scale factors above to the sc
 | `ipoperator` | `false` | `AKASH_IP_OPERATOR` | Use the IP operator for leased IPs. |
 | `deploymentNetworkPoliciesEnabled` | `true` | `AKASH_DEPLOYMENT_NETWORK_POLICIES_ENABLED` | Network policies that isolate tenant namespaces (`true`/`false`; `true` when unset). Replaces `deploymentnetworkpoliciesenabled`, which 19.0.x never applied and which is ignored, so an old `"false"` cannot silently turn the policies off. |
 
-### Tenant traffic: Gateway API or Ingress
+### Tenant traffic: Gateway API
+
+Tenant traffic always goes through Gateway API: provider 0.17 removed ingress-nginx mode. The
+Gateway must exist before install (`charts/akash-gateway`).
 
 | Parameter | Default | Environment variable | Description |
 |---|---|---|---|
-| `gatewayApi.enabled` | `true` | `AP_INGRESS_MODE` (`gateway-api` / `ingress`) | Route tenant traffic through Gateway API; `false` uses NGINX Ingress. The Gateway must exist before install. |
+| `gatewayApi.enabled` | `true` | – | Must stay `true`. `false` (the old Ingress mode) stops the install with an error. |
 | `gatewayApi.gatewayName` | `akash-gateway` | `AP_GATEWAY_NAME` | Gateway the tenant routes (and the Let's Encrypt challenge route) attach to. |
-| `gatewayApi.gatewayNamespace` | `akash-gateway` | `AP_GATEWAY_NAMESPACE` | Namespace of that Gateway; `""` means the release namespace. |
-| `gatewayApi.gatewayProvider` | `nginx` | `AP_GATEWAY_PROVIDER` | How the provider builds routes for your Gateway implementation (`--gateway-provider`). Only `nginx` (NGINX Gateway Fabric) is supported; another value stops the provider at startup in Gateway API mode. Replaces `gatewayApi.implementation`, which never had an effect and is ignored. |
-| `ingress.className` | `akash-ingress-class` | – | Ingress class of the Let's Encrypt challenge Ingress (only with `gatewayApi.enabled: false`). |
+| `gatewayApi.gatewayNamespace` | `akash-gateway` | `AP_GATEWAY_NAMESPACE` | Namespace of that Gateway; `""` means the release namespace. Tenant NetworkPolicies allow traffic from this namespace, so the gateway's proxies must run in it. |
+| `gatewayApi.gatewayProvider` | `auto` | `AP_GATEWAY_PROVIDER` | Gateway API implementation (`--gateway-provider`). `auto` detects it from the Gateway's GatewayClass at startup. `envoy` (Envoy Gateway) or `nginx` (NGINX Gateway Fabric) set it explicitly. The hostname operator renders the tenant routes, so its setting (`charts/akash-hostname-operator`, same key) is the one that matters: it stops at startup if it can't detect the implementation, and picks up a Gateway class switch only when restarted. |
 
 ### Let's Encrypt (TLS for tenant hostnames)
 

@@ -11,7 +11,9 @@ data:
   retry-delay: "3s"
   ignore-list-age-limit: "2613600s"
   event-failure-limit: "3"
-  ingress-mode: {{ if .Values.gatewayApi.enabled }}{{ "gateway-api" | quote }}{{ else }}{{ "ingress" | quote }}{{ end }}
-  gateway-name: {{ .Values.gatewayApi.gatewayName | default "" | quote }}
+  {{- if eq (toString .Values.gatewayApi.enabled) "false" }}
+  {{- fail "gatewayApi.enabled: false is no longer supported: provider 0.17 removed ingress-nginx mode. Move the provider to Gateway API on chart 19.x (gatewayApi.enabled: true) before upgrading" }}
+  {{- end }}
+  gateway-name: {{ required "gatewayApi.gatewayName is required" .Values.gatewayApi.gatewayName | quote }}
   gateway-namespace: {{ .Values.gatewayApi.gatewayNamespace | default .Release.Namespace | quote }}
-  gateway-provider: {{ .Values.gatewayApi.gatewayProvider | default "nginx" | quote }}
+  gateway-provider: {{ .Values.gatewayApi.gatewayProvider | default "auto" | quote }}

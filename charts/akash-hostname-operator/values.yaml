@@ -46,17 +46,20 @@ ingress:
     # kubernetes.io/tls-acme: "true"
   hosts: {}
 
-# Gateway API configuration (default: enabled to align with akash-provider; set enabled: false for Ingress)
+# Gateway API configuration. The operator always routes tenant hostnames through Gateway API:
+# provider 0.17 removed ingress-nginx mode. The Gateway must be created separately.
 gatewayApi:
-  # Enable Gateway API resources (HTTPRoute only - Gateway must be created separately)
+  # Must stay true. false (the old Ingress mode) stops the install with an error. Also renders
+  # an HTTPRoute for the operator's own service.
   enabled: true
   # Name of existing Gateway to reference (e.g. akash-gateway)
   gatewayName: "akash-gateway"
   # Namespace of the Gateway (default: akash-gateway; set to "" to use release namespace)
   gatewayNamespace: "akash-gateway"
-  # Gateway provider: how routes are built for your Gateway implementation (--gateway-provider).
-  # Supported: "nginx" (NGINX Gateway Fabric).
-  gatewayProvider: "nginx"
+  # Gateway API implementation (--gateway-provider): "auto" detects it from the Gateway's
+  # GatewayClass when the operator starts; "envoy" (Envoy Gateway) or "nginx" (NGINX Gateway
+  # Fabric) set it explicitly.
+  gatewayProvider: "auto"
 
 resources: {}
   # We usually recommend not to specify default resources and to leave this as a conscious

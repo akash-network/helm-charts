@@ -45,6 +45,7 @@ PROVIDER_APP_VERSION := $(shell sed -n 's/^appVersion: //p' $(CHARTS)/akash-prov
 PROVIDER_KEY_PASS := localnet-pass
 PROVIDER_CACHE    := $(CACHE)/provider
 CRD_URL      := https://raw.githubusercontent.com/akash-network/provider/v$(PROVIDER_APP_VERSION)/pkg/apis/akash.network/crd.yaml
+GATEWAY_API_URL := https://github.com/kubernetes-sigs/gateway-api/releases/download/$(GATEWAY_API_VERSION)/standard-install.yaml
 
 OS           := $(shell uname -s | tr '[:upper:]' '[:lower:]')
 ARCH         := $(shell uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/')
@@ -125,6 +126,11 @@ provider-prereqs:
 	mkdir -p $(PROVIDER_CACHE)
 	curl -fsSL -o $(PROVIDER_CACHE)/crd.yaml $(CRD_URL)
 	kubectl apply -f $(PROVIDER_CACHE)/crd.yaml
+	# Gateway API CRDs: the hostname operator chart renders an HTTPRoute. No Gateway
+	# implementation is installed; no test sends tenant traffic.
+	curl -fsSL -o $(PROVIDER_CACHE)/gateway-api.yaml $(GATEWAY_API_URL)
+	echo "$(GATEWAY_API_SHA256)  $(PROVIDER_CACHE)/gateway-api.yaml" | shasum -a 256 -c - >/dev/null
+	kubectl apply --server-side -f $(PROVIDER_CACHE)/gateway-api.yaml
 	# namespaces the provider expects to exist, labelled as in the provider docs
 	kubectl create namespace $(PROVIDER_NS) --dry-run=client -o yaml | kubectl apply -f -
 	kubectl label namespace $(PROVIDER_NS) akash.network=true akash.network/name=$(PROVIDER_NS) --overwrite

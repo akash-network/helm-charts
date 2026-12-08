@@ -80,10 +80,13 @@ data:
   AKASH_DEPLOYMENT_BLOCKED_HOSTNAMES: ""
   AKASH_DEPLOYMENT_NETWORK_POLICIES_ENABLED: {{ $netpol | quote }}
   AKASH_DEPLOYMENT_RUNTIME_CLASS: "none"
-  AP_INGRESS_MODE: {{ ternary "gateway-api" "ingress" (.Values.gatewayApi.enabled | default false) | quote }}
-  AP_GATEWAY_NAME: {{ .Values.gatewayApi.gatewayName | default "" | quote }}
+  {{- if eq (toString .Values.gatewayApi.enabled) "false" }}
+  {{- fail "gatewayApi.enabled: false is no longer supported: provider 0.17 removed ingress-nginx mode. Move the provider to Gateway API on chart 19.x (gatewayApi.enabled: true) before upgrading" }}
+  {{- end }}
+  # Tenant traffic: Gateway API only (provider 0.17 removed ingress-nginx mode)
+  AP_GATEWAY_NAME: {{ required "gatewayApi.gatewayName is required" .Values.gatewayApi.gatewayName | quote }}
   AP_GATEWAY_NAMESPACE: {{ .Values.gatewayApi.gatewayNamespace | default .Release.Namespace | quote }}
-  AP_GATEWAY_PROVIDER: {{ .Values.gatewayApi.gatewayProvider | default "nginx" | quote }}
+  AP_GATEWAY_PROVIDER: {{ .Values.gatewayApi.gatewayProvider | default "auto" | quote }}
 
   # Daemon: bidding
   AKASH_BID_PRICE_STRATEGY: "{{ ternary "scale" "shellScript" (empty .Values.bidpricescript) }}"
