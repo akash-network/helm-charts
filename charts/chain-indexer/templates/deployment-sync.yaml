@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Chart.Name }}-{{ .Values.chain }}-sync
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: {{ .Chart.Name }}-{{ .Values.chain }}-sync
+  annotations:
+    secrets.doppler.com/reload: 'true'
+spec:
+  # One writer at a time: overlapping syncs are safe but duplicate every block's work.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: {{ .Chart.Name }}-{{ .Values.chain }}-sync
+  template:
+    metadata:
+      labels:
+        app: {{ .Chart.Name }}-{{ .Values.chain }}-sync
+    spec:
+      containers:
+        - name: {{ .Chart.Name }}-{{ .Values.chain }}-sync
+          image: ghcr.io/akash-network/console-chain-indexer:{{ .Values.appVersion }}
+          imagePullPolicy: "Always"
+          ports:
+            - containerPort: 3000
+              name: http
+              protocol: TCP
+          envFrom:
+            - secretRef:
+                name: {{ .Chart.Name }}-{{ .Values.chain }}-secret
+            - configMapRef:
+                name: {{ .Chart.Name }}-{{ .Values.chain }}-config
+          env:
+            - name: INDEXER_ROLE
+              value: sync
+            - name: OTEL_SERVICE_NAME
+              value: {{ .Chart.Name }}-{{ .Values.chain }}-sync
+            {{- if .Values.archive.credentialsKey }}
+            - name: GOOGLE_APPLICATION_CREDENTIALS
+              value: /var/run/secrets/gcs/key.json
+            {{- end }}
+            {{- range $key, $value := .Values.sync.env }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.sync.resources | nindent 12 }}
+          # Migrations run before the server starts, so the first boot on a large database gets a long budget.
+          startupProbe:
+            httpGet:
+              path: /v1/healthz
+              port: 3000
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 180
+          livenessProbe:
+            httpGet:
+              path: /v1/healthz
+              port: 3000
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          {{- if .Values.archive.credentialsKey }}
+          volumeMounts:
+            - name: archive-credentials
+              mountPath: /var/run/secrets/gcs
+              readOnly: true
+          {{- end }}
+      {{- if .Values.archive.credentialsKey }}
+      volumes:
+        - name: archive-credentials
+          secret:
+            secretName: {{ .Chart.Name }}-{{ .Values.chain }}-secret
+            items:
+              - key: {{ .Values.archive.credentialsKey }}
+                path: key.json
+      {{- end }}

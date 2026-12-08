@@ -1,0 +1,63 @@
+appVersion: "0.0.1"
+
+deploymentEnv: staging
+chain: mainnet
+
+otel:
+  enabled: true
+
+# Non-secret settings shared by every role. Role-specific ones go under <role>.env.
+config:
+  DRIZZLE_MIGRATIONS_FOLDER: ./dist/drizzle
+
+# Doppler configs of the `chain-indexer` project. The writer config serves sync and jobs, the api
+# config holds the read-only database role the api role connects with.
+doppler:
+  writerConfig: ""  # defaults to "<namespace>-<chain>"
+  apiConfig: ""  # defaults to "<namespace>-<chain>_api"
+
+archive:
+  # Key of the writer secret that holds a GCS service account key (JSON). When set, the key is
+  # mounted into the sync pod and GOOGLE_APPLICATION_CREDENTIALS points at it.
+  credentialsKey: ""
+
+service:
+  type: ClusterIP
+
+sync:
+  env: {}
+  resources:
+    limits:
+      cpu: 2
+      ephemeral-storage: 500Mi
+      memory: 2Gi
+    requests:
+      cpu: 500m
+      ephemeral-storage: 100Mi
+      memory: 1Gi
+
+api:
+  replicas: 2
+  env: {}
+  resources:
+    limits:
+      cpu: 1
+      ephemeral-storage: 200Mi
+      memory: 1Gi
+    requests:
+      cpu: 250m
+      ephemeral-storage: 100Mi
+      memory: 512Mi
+
+jobs:
+  enabled: true
+  env: {}
+  resources:
+    limits:
+      cpu: 500m
+      ephemeral-storage: 200Mi
+      memory: 512Mi
+    requests:
+      cpu: 100m
+      ephemeral-storage: 50Mi
+      memory: 256Mi
