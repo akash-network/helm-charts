@@ -1,0 +1,11 @@
+apiVersion: v2
+name: chain-indexer
+description: Akash Chain Indexer (indexer v2) Helm Chart
+type: application
+version: 0.1.0
+appVersion: "0.0.1"
+
+dependencies:
+  - name: nodejs-app
+    version: 0.4.2
+    repository: "file://../nodejs-app"
