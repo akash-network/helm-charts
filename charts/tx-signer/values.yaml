@@ -22,6 +22,41 @@ fundingControls:
   # Needs MIGRATION_DATABASE_URL in the Doppler config.
   migrate: false
 
+# Runs a second deployment from the same image that holds the derivation seeds and signs with
+# them, so the signer is given none. The signer is pointed at it through its own Doppler config:
+# DERIVED_KEY_SERVICE_URL=http://tx-signer-<chain>-key-service:3000 and DERIVED_KEY_SERVICE_API_KEY.
+keyService:
+  enabled: false
+  replicas: 1
+  # Defaults to the release namespace. A namespace of its own, which must exist, keeps the seeds
+  # away from everyone who can run commands in the pods of the release namespace. The address the
+  # signer is given is then http://tx-signer-<chain>-key-service.<namespace>:3000.
+  namespace: ""
+  # The seeds come from a Doppler project of their own, config <namespace>-<chain>, so reading the
+  # signer's secrets does not include them.
+  dopplerProject: tx-signer-key-service
+  # Required. The secret in doppler-operator-system that holds a Doppler token scoped to that
+  # project alone. The token the other apps share (console-token-secret) must not be able to read it.
+  dopplerTokenSecret: ""
+  # The identity that may decrypt the seeds. Give the signer's own identity no access to that key.
+  workloadIdentity:
+    enabled: false
+    audience: ""
+    # Defaults to tx-signer-<chain>-key-service.
+    serviceAccountName: ""
+  # Lets only the signer's pods reach the key service. Needs a network plugin that enforces policies.
+  networkPolicy:
+    enabled: true
+  resources:
+    limits:
+      cpu: 500m
+      ephemeral-storage: 1Gi
+      memory: 512Mi
+    requests:
+      cpu: 50m
+      ephemeral-storage: 1Gi
+      memory: 256Mi
+
 resources:
   limits:
     cpu: 500m
