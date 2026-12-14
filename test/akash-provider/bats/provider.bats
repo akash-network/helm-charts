@@ -400,6 +400,7 @@ YAML
 
     out=$(helm template "$chart" "$CHARTS/$chart" "${args[@]}")
     ! grep -qiE 'AP_INGRESS_MODE|ingress-mode' <<<"$out" || { echo "$chart still renders the ingress mode" >&2; false; }
+    ! grep -qE '^kind: Ingress$' <<<"$out" || { echo "$chart still renders an Ingress" >&2; false; }
   done
 
   out=$(helm template akash-hostname-operator "$CHARTS/akash-hostname-operator" --show-only templates/cluster-role.yaml)

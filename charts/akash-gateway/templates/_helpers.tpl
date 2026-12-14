@@ -104,6 +104,9 @@ scale_operator() { kpatch "$(op_path)/scale" "{\"spec\":{\"replicas\":$1}}"; log
 operator_pods() {
   local sel
   sel=$(kapi GET "$(op_path)" | jq -r '.spec.selector.matchLabels | to_entries | map("\(.key)=\(.value)") | join(",")')
-  kapi GET "/api/v1/namespaces/$OP_NS/pods?labelSelector=$sel" | jq '.items | length'
+  # Only pods that can still run count: a leftover Succeeded or Failed pod of an old ReplicaSet
+  # matches the labels too and would never go away.
+  kapi GET "/api/v1/namespaces/$OP_NS/pods?labelSelector=$sel" \
+    | jq '[.items[] | select(.status.phase == "Pending" or .status.phase == "Running")] | length'
 }
 {{- end -}}
