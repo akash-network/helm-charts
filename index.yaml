@@ -124,6 +124,16 @@ entries:
     version: 0.1.0
   akash-gateway:
   - apiVersion: v2
+    created: "2026-12-14T19:33:11.116448668Z"
+    description: Gateway API Gateway and TCPRoutes for Akash, for NGINX Gateway Fabric
+      or Envoy Gateway (install after the Gateway API CRDs and the implementation)
+    digest: 4d6b6d7748af9f8ea791dba711a88146f4534cbb8ec0e5f8940061001d80ca9e
+    name: akash-gateway
+    type: application
+    urls:
+    - https://github.com/akash-network/helm-charts/releases/download/akash-gateway-1.3.1/akash-gateway-1.3.1.tgz
+    version: 1.3.1
+  - apiVersion: v2
     created: "2026-12-08T04:21:45.468689815Z"
     description: Gateway API Gateway and TCPRoutes for Akash, for NGINX Gateway Fabric
       or Envoy Gateway (install after the Gateway API CRDs and the implementation)
@@ -174,6 +184,17 @@ entries:
     - https://github.com/akash-network/helm-charts/releases/download/akash-gateway-1.0.0/akash-gateway-1.0.0.tgz
     version: 1.0.0
   akash-hostname-operator:
+  - apiVersion: v2
+    appVersion: 0.17.0
+    created: "2026-12-14T19:33:11.357886236Z"
+    description: An operator that routes Akash deployment hostnames through Gateway
+      API (required)
+    digest: 9a6f5e3dbff9b89bfe3398a6588e195c27086d67f4e18bb39d424bddb0122dbe
+    name: akash-hostname-operator
+    type: application
+    urls:
+    - https://github.com/akash-network/helm-charts/releases/download/akash-hostname-operator-20.0.1/akash-hostname-operator-20.0.1.tgz
+    version: 20.0.1
   - apiVersion: v2
     appVersion: 0.17.0
     created: "2026-12-08T04:21:45.810675097Z"
@@ -10511,4 +10532,4 @@ entries:
     urls:
     - https://github.com/akash-network/helm-charts/releases/download/tx-signer-0.1.1/tx-signer-0.1.1.tgz
     version: 0.1.1
-generated: "2026-12-09T14:27:48.686988524Z"
+generated: "2026-12-14T19:33:11.35903108Z"
