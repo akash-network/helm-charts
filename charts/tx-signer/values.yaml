@@ -16,6 +16,14 @@ workloadIdentity:
   # a compromised one is replaced: Google trusts a service account by name.
   serviceAccountName: ""
 
+# Mounts the certificates the signer needs to reach a key service that admits only clients it knows,
+# and names them to the signer. The key service itself is named in the Doppler config.
+keyServiceTls:
+  enabled: false
+  # A secret in the release namespace with the keys ca.pem (the authority the key service's own
+  # certificate chains to), client-cert.pem and client-key.pem (what the signer presents).
+  secretName: ""
+
 # The signer keeps the funding freeze and its outflow limits in a database of its own.
 fundingControls:
   # Applies the signer database migrations before the signer starts.

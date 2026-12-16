@@ -48,13 +48,28 @@ spec:
           env:
             - name: OTEL_SERVICE_NAME
               value: {{ .Chart.Name }}-{{ .Values.chain }}
+            {{- if .Values.keyServiceTls.enabled }}
+            - name: DERIVED_KEY_SERVICE_CA_FILE
+              value: /var/run/secrets/key-service-tls/ca.pem
+            - name: DERIVED_KEY_SERVICE_CLIENT_CERT_FILE
+              value: /var/run/secrets/key-service-tls/client-cert.pem
+            - name: DERIVED_KEY_SERVICE_CLIENT_KEY_FILE
+              value: /var/run/secrets/key-service-tls/client-key.pem
+            {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
-          {{- if .Values.workloadIdentity.enabled }}
+          {{- if or .Values.workloadIdentity.enabled .Values.keyServiceTls.enabled }}
           volumeMounts:
+            {{- if .Values.workloadIdentity.enabled }}
             - name: gcp-workload-identity
               mountPath: /var/run/secrets/gcp-workload-identity
               readOnly: true
+            {{- end }}
+            {{- if .Values.keyServiceTls.enabled }}
+            - name: key-service-tls
+              mountPath: /var/run/secrets/key-service-tls
+              readOnly: true
+            {{- end }}
           {{- end }}
           readinessProbe:
             httpGet:
@@ -72,8 +87,9 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 3
-      {{- if .Values.workloadIdentity.enabled }}
+      {{- if or .Values.workloadIdentity.enabled .Values.keyServiceTls.enabled }}
       volumes:
+        {{- if .Values.workloadIdentity.enabled }}
         - name: gcp-workload-identity
           projected:
             sources:
@@ -81,4 +97,10 @@ spec:
                   audience: {{ required "workloadIdentity.audience is required when workloadIdentity.enabled is true" .Values.workloadIdentity.audience | quote }}
                   expirationSeconds: 3600
                   path: token
+        {{- end }}
+        {{- if .Values.keyServiceTls.enabled }}
+        - name: key-service-tls
+          secret:
+            secretName: {{ required "keyServiceTls.secretName is required when keyServiceTls.enabled is true" .Values.keyServiceTls.secretName | quote }}
+        {{- end }}
       {{- end }}
