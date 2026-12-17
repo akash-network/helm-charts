@@ -13,6 +13,26 @@ data:
   AKASH_HOME: "{{ .Values.home }}"
   AKASH_CHAIN_ID: "{{ .Values.akash_node.chainid }}"
   AKASH_KEYRING_BACKEND: "{{ .Values.keyring_backend }}"
+{{- $extra := list }}
+{{- if .Values.akash_node.extra_peers }}{{ $extra = append $extra .Values.akash_node.extra_peers }}{{ end }}
+{{- if .Values.state_sync.enabled }}{{ $extra = append $extra .Values.state_sync.node_id }}{{ end }}
+  # Peers, read by init.sh (no AKASH_ prefix: not flags of the akash binary). See values.yaml akash_node.peers.
+  NODE_PEERS: "{{ if not $localnet.enabled }}{{ .Values.akash_node.peers }}{{ end }}"
+  NODE_PEERS_FROM_META: "{{ .Values.akash_node.peers_from_meta }}"
+  NODE_EXTRA_PEERS: "{{ if not $localnet.enabled }}{{ join "," $extra }}{{ end }}"
+{{- $cv := .Values.cosmovisor | default dict }}
+  COSMOVISOR_ENABLED: "{{ $cv.enabled | default false }}"
+{{- if $cv.enabled }}
+  COSMOVISOR_VERSION: "{{ $cv.version }}"
+  COSMOVISOR_URL: "{{ $cv.url }}"
+  COSMOVISOR_COLOR_LOGS: "false"
+  DAEMON_NAME: "akash"
+  DAEMON_HOME: "{{ .Values.home }}"
+  DAEMON_ALLOW_DOWNLOAD_BINARIES: "{{ $cv.allow_download_binaries }}"
+  DAEMON_RESTART_AFTER_UPGRADE: "true"
+  DAEMON_SHUTDOWN_GRACE: "{{ $cv.shutdown_grace }}"
+  UNSAFE_SKIP_BACKUP: "true"
+{{- end }}
 {{- if $localnet.enabled }}
   # localnet, read by init.sh (no AKASH_ prefix: not flags of the akash binary)
   LOCALNET_ENABLED: "true"
@@ -20,10 +40,9 @@ data:
   LOCALNET_VALIDATOR_STAKE: "{{ $localnet.validator_stake }}"
   LOCALNET_TIMEOUT_COMMIT: "{{ $localnet.timeout_commit }}"
   AKASH_P2P_PERSISTENT_PEERS: ""
-{{- else if .Values.state_sync.enabled }}
-  AKASH_P2P_PERSISTENT_PEERS: "{{ .Values.akash_node.peers }},{{ .Values.state_sync.node_id }}"
 {{- else }}
-  AKASH_P2P_PERSISTENT_PEERS: "{{ .Values.akash_node.peers }}"
+  # Used by the state-sync start in init.sh; the main container takes its peers from init.sh (start.sh).
+  AKASH_P2P_PERSISTENT_PEERS: "{{ without (list .Values.akash_node.peers (join "," $extra)) "" | join "," }}"
 {{- end }}
 {{- if .Values.snapshots.enabled }}
   AKASH_STATE_SYNC_SNAPSHOT_INTERVAL: "2000"

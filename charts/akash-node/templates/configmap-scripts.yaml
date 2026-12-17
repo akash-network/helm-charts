@@ -9,4 +9,6 @@ metadata:
 data:
   init.sh: |
 {{ tpl (.Files.Get "scripts/init.sh") . | indent 4 }}
+  start.sh: |
+{{ .Files.Get "scripts/start.sh" | indent 4 }}
 {{- end }}
