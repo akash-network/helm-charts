@@ -1,0 +1,3 @@
+{{- if not (.Capabilities.APIVersions.Has "secrets.doppler.com/v1alpha1") }}
+{{- fail "chain-indexer needs the Doppler operator: the DopplerSecret CRD (secrets.doppler.com/v1alpha1) is not installed in this cluster" }}
+{{- end }}
