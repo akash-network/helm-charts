@@ -2991,6 +2991,16 @@ entries:
   akash-node:
   - apiVersion: v2
     appVersion: 2.4.1
+    created: "2026-12-17T20:49:41.318685928Z"
+    description: Installs an Akash RPC node (required)
+    digest: 0b54af20ea19f4e7044a0395939589942922ba56d987676338e2221070298c3d
+    name: akash-node
+    type: application
+    urls:
+    - https://github.com/akash-network/helm-charts/releases/download/akash-node-22.1.0/akash-node-22.1.0.tgz
+    version: 22.1.0
+  - apiVersion: v2
+    appVersion: 2.4.1
     created: "2026-12-17T14:22:19.83017324Z"
     description: Installs an Akash RPC node (required)
     digest: 12d0df33c1d4ad41dc59c330b877b5eb73ff7592d303f782bc96dc234b791bbb
@@ -10556,4 +10566,4 @@ entries:
     urls:
     - https://github.com/akash-network/helm-charts/releases/download/tx-signer-0.1.1/tx-signer-0.1.1.tgz
     version: 0.1.1
-generated: "2026-12-17T14:22:19.834109783Z"
+generated: "2026-12-17T20:49:41.32183929Z"
