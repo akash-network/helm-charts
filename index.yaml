@@ -3,6 +3,16 @@ entries:
   admin-api:
   - apiVersion: v2
     appVersion: 1.0.0
+    created: "2026-12-24T14:44:00.827137584Z"
+    description: Akash Admin API Helm Chart
+    digest: 2cd2403e3b2953262f4c2760d643702ddc0ea8725b5a6b8a9b78c5310525644e
+    name: admin-api
+    type: application
+    urls:
+    - https://github.com/akash-network/helm-charts/releases/download/admin-api-0.5.2/admin-api-0.5.2.tgz
+    version: 0.5.2
+  - apiVersion: v2
+    appVersion: 1.0.0
     created: "2026-12-23T21:54:55.890509854Z"
     description: Akash Admin API Helm Chart
     digest: 9d6c1f0266b731ae2e28fff692de06efa40fe8d4d1aab7f43df407cf95caaa8e
@@ -82,6 +92,16 @@ entries:
     - https://github.com/akash-network/helm-charts/releases/download/admin-api-0.1.0/admin-api-0.1.0.tgz
     version: 0.1.0
   admin-web:
+  - apiVersion: v2
+    appVersion: 1.0.0
+    created: "2026-12-24T14:44:01.059770894Z"
+    description: Akash Admin Web Helm Chart
+    digest: 39998d7baf2fea6bbf74a2f0460304fdc8e35077c900c743d8fa1ce678b8ec82
+    name: admin-web
+    type: application
+    urls:
+    - https://github.com/akash-network/helm-charts/releases/download/admin-web-0.4.3/admin-web-0.4.3.tgz
+    version: 0.4.3
   - apiVersion: v2
     appVersion: 1.0.0
     created: "2026-12-23T21:54:56.092285841Z"
@@ -10586,4 +10606,4 @@ entries:
     urls:
     - https://github.com/akash-network/helm-charts/releases/download/tx-signer-0.1.1/tx-signer-0.1.1.tgz
     version: 0.1.1
-generated: "2026-12-23T21:54:56.096756205Z"
+generated: "2026-12-24T14:44:01.063008436Z"
